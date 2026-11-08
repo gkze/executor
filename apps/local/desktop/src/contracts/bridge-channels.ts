@@ -7,6 +7,7 @@ export const desktopChannels = {
   hostCall: "executor-host:call",
   hostAccount: "executor-host:account",
   hostInstalled: "executor-host:installed",
+  hostTitlebar: "executor-host:titlebar",
   menuChoice: "executor-menu:choice",
   appHello: "executor-app:hello",
   appCall: "executor-app:call",

@@ -25,6 +25,7 @@ import type { ChildProcessSpawner } from "effect/process";
 import { OAuthCallbackPath } from "@executor-js/local-server/contracts";
 import { desktopReturnHeader } from "../../server/src/contracts/desktop-return.ts";
 import { ServiceFailed } from "../../server/src/contracts/service.ts";
+import type { Titlebar } from "./contracts/titlebar.ts";
 import { DesktopFailed, externalUrl, type DesktopRecovery } from "./contracts/desktop.ts";
 import { release } from "../../../../scripts/releases/config.ts";
 import { makeUpdater } from "./implementation/updates.ts";
@@ -91,6 +92,18 @@ const dashboardRetryDelay = Duration.seconds(2);
 
 const windowBackground = () => (nativeTheme.shouldUseDarkColors ? "#0a0a0a" : "#ffffff");
 
+const insetTitlebar = process.platform === "darwin";
+const titlebarHeight = 48;
+// external: macOS does not report the window controls' size; this width was measured in the window.
+const windowControls = { left: 18, width: 60, height: 14 };
+const windowControlsTop = (titlebarHeight - windowControls.height) / 2;
+
+const titlebarProperties = {
+  "--desktop-titlebar-height": `${titlebarHeight}px`,
+  "--desktop-controls-end": `${windowControls.left + windowControls.width}px`,
+  "--desktop-controls-bottom": `${windowControlsTop + windowControls.height}px`,
+};
+
 const newWindow = (browserSession: Electron.Session) =>
   new BrowserWindow({
     width: 1180,
@@ -100,6 +113,12 @@ const newWindow = (browserSession: Electron.Session) =>
     title: "Executor",
     show: false,
     backgroundColor: windowBackground(),
+    ...(insetTitlebar
+      ? {
+          titleBarStyle: "hidden" as const,
+          trafficLightPosition: { x: windowControls.left, y: windowControlsTop },
+        }
+      : {}),
     webPreferences: {
       backgroundThrottling: false,
       session: browserSession,
@@ -219,6 +238,14 @@ const desktop = Effect.gen(function* () {
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => ipcMain.removeListener(desktopChannels.hostServer, answerHostServer)),
   );
+  let titlebar = (_event: Electron.IpcMainEvent, _origin: unknown): Titlebar | false => false;
+  const answerTitlebar = (event: Electron.IpcMainEvent, pageOrigin: unknown) => {
+    event.returnValue = insetTitlebar ? titlebar(event, pageOrigin) : false;
+  };
+  ipcMain.on(desktopChannels.hostTitlebar, answerTitlebar);
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => ipcMain.removeListener(desktopChannels.hostTitlebar, answerTitlebar)),
+  );
   if (app.isPackaged && (process.platform === "darwin" || process.platform === "win32"))
     app.setAsDefaultProtocolClient(appProtocol);
   Menu.setApplicationMenu(applicationMenu({ file: [], updates: [], help: [] }));
@@ -246,7 +273,7 @@ const desktop = Effect.gen(function* () {
     });
     earlyPage = page;
   };
-  showEarly(startupUrl);
+  showEarly(startupUrl(insetTitlebar));
   const log = yield* rotatingJsonLogger(diagnostics, "executor-desktop");
   quitting.useLog(path.join(diagnostics, "executor-desktop.jsonl"));
   const closing = (name: string) =>
@@ -340,12 +367,26 @@ const desktop = Effect.gen(function* () {
         const activeWindow = () => (accounts.isActive("local") ? window : undefined);
         const origin = () => (view.kind === "ready" ? view.origin : undefined);
         installedApps.attachSession(browserSession, origin);
+        titlebar = (event, pageOrigin) => {
+          const current = window;
+          return current !== undefined &&
+            !current.isDestroyed() &&
+            event.sender === current.webContents &&
+            pageOrigin === origin()
+            ? { properties: titlebarProperties, shown: !current.isFullScreen() }
+            : false;
+        };
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            titlebar = () => false;
+          }),
+        );
         const viewUrl = () => {
           switch (view.kind) {
             case "starting":
-              return startupUrl;
+              return startupUrl(insetTitlebar);
             case "recovery":
-              return recoveryUrl(view.recovery);
+              return recoveryUrl(view.recovery, insetTitlebar);
             case "ready": {
               const url = view.pairing ?? view.origin;
               view = { ...view, pairing: undefined };
@@ -557,7 +598,7 @@ const desktop = Effect.gen(function* () {
           if (
             Option.isNone(action) ||
             view.kind !== "recovery" ||
-            current.webContents.getURL() !== recoveryUrl(view.recovery) ||
+            current.webContents.getURL() !== recoveryUrl(view.recovery, insetTitlebar) ||
             !recoveryActions(view.recovery).includes(action.value)
           )
             return;
@@ -636,6 +677,14 @@ const desktop = Effect.gen(function* () {
             if (!current.isDestroyed() && origin() !== undefined)
               current.webContents.setBackgroundThrottling(true);
           });
+          if (insetTitlebar) {
+            const followFullScreen = () => {
+              if (!current.isDestroyed())
+                current.webContents.send(desktopChannels.hostTitlebar, !current.isFullScreen());
+            };
+            current.on("enter-full-screen", followFullScreen);
+            current.on("leave-full-screen", followFullScreen);
+          }
           current.once("closed", () => {
             if (window === current) window = undefined;
             if (!everReady && accounts.isActive("local")) stop("window closed before ready");

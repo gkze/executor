@@ -31,6 +31,15 @@ const navigationClass =
 const collapsedClass =
   "[&_.sidebar-header]:justify-center [&_.wordmark]:hidden [&_nav_a]:justify-center [&_nav_a]:gap-0! [&_nav_a]:px-0! [&_nav_a]:h-9 [&_nav_a]:text-[0px]! [&_nav_a_>_span]:hidden [&_.sidebar-resource-links]:items-center [&_.sidebar-resource-links]:px-0 [&_.sidebar-resource-links_a]:w-full [&_.sidebar-resource-links_a]:justify-center [&_.sidebar-resource-links_a]:min-h-8 [&_.sidebar-resource-links_a_>_span]:hidden [&_.sidebar-resource-links_button]:w-full [&_.sidebar-resource-links_button]:justify-center [&_.sidebar-resource-links_button]:min-h-8 [&_.sidebar-resource-links_button_>_span]:hidden [&_.hosted-identity]:px-0 [&_.organization-trigger]:justify-center [&_.organization-trigger]:px-0 [&_.organization-name]:hidden [&_.organization-chevron]:hidden [&_.session-menu]:justify-center [&_.session-menu]:px-0 [&_.session-name]:hidden [&_.sidebar-version]:hidden";
 
+const insetTitlebarHeaderClass =
+  "[[data-desktop-titlebar]_&]:min-h-[var(--desktop-titlebar-height)] [[data-desktop-titlebar]_&]:justify-center [[data-desktop-titlebar]_&]:-mx-[8px] [[data-desktop-titlebar]_&]:pl-[var(--desktop-controls-end)] [[data-desktop-titlebar]_&]:pr-[5px] [[data-desktop-titlebar]_&]:max-[1000px]:pr-0 [[data-desktop-titlebar]_&_.wordmark>span]:truncate [[data-desktop-titlebar]_&]:[-webkit-app-region:drag] [[data-desktop-titlebar]_&>*]:[-webkit-app-region:no-drag]";
+
+const insetTitlebarCollapsedHeaderClass =
+  "[[data-desktop-titlebar]_&]:pt-[var(--desktop-controls-bottom)] [[data-desktop-titlebar]_&]:[-webkit-app-region:drag] [[data-desktop-titlebar]_&>*]:[-webkit-app-region:no-drag]";
+
+const insetTitlebarStripClass =
+  "hidden [[data-desktop-titlebar]_&]:block shrink-0 h-3 max-[740px]:h-[var(--desktop-controls-bottom)] [-webkit-app-region:drag]";
+
 function ResourceLinks({
   docsUrl,
   support,
@@ -103,7 +112,9 @@ export function DashboardShell({
       <aside
         className={`sidebar flex flex-col border-r border-r-border py-0 px-[8px] min-h-0 overflow-y-auto overflow-x-hidden pointer-fine:overscroll-y-none max-[740px]:hidden ${navigationClass} ${collapsed ? collapsedClass : ""}`}
       >
-        <div className="sidebar-header flex items-center gap-1 min-h-12 shrink-0">
+        <div
+          className={`sidebar-header flex items-center gap-1 min-h-12 shrink-0 ${collapsed ? insetTitlebarCollapsedHeaderClass : insetTitlebarHeaderClass}`}
+        >
           {medium ? (
             <button
               type="button"
@@ -156,14 +167,17 @@ export function DashboardShell({
           {footer}
         </div>
       </aside>
-      <main
-        id="main"
-        className="main flex flex-col overflow-y-auto pointer-fine:overscroll-y-none min-w-0 min-h-0 max-[740px]:pt-[env(safe-area-inset-top)]"
-        tabIndex={-1}
-      >
-        {children}
-        <div className="hidden max-[740px]:block h-20 shrink-0" aria-hidden />
-      </main>
+      <div className="flex flex-col min-w-0 min-h-0">
+        <div aria-hidden className={insetTitlebarStripClass} />
+        <main
+          id="main"
+          className="main flex flex-col flex-1 overflow-y-auto pointer-fine:overscroll-y-none min-w-0 min-h-0 max-[740px]:pt-[env(safe-area-inset-top)]"
+          tabIndex={-1}
+        >
+          {children}
+          <div className="hidden max-[740px]:block h-20 shrink-0" aria-hidden />
+        </main>
+      </div>
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
         <DialogTrigger asChild>
           <button

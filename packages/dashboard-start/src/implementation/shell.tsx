@@ -2,6 +2,7 @@
 import { HeadContent, Scripts } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { DisplayFormatSync } from "@executor-js/ui/hooks/display-format";
+import { applySavedThemeScript } from "@executor-js/ui/contracts/theme";
 import type {} from "../contracts/build.ts";
 import { documentBuild } from "./document-build.ts";
 import { BuildChangeNotice } from "./build-change-notice.tsx";
@@ -44,10 +45,11 @@ hold(form, event.submitter);
 
 export function DashboardDocument({ children }: { readonly children: ReactNode }) {
   return (
-    <html lang="en" data-dashboard="">
+    <html lang="en" data-dashboard="" suppressHydrationWarning>
       <head>
         <meta charSet="UTF-8" />
         <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: applySavedThemeScript }} />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
         <meta name="executor-build" content={documentBuild()} />
         <meta

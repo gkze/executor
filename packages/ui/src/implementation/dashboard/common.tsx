@@ -18,6 +18,7 @@ import type { CatalogIcon } from "@executor-js/catalog/contracts";
 import { Input } from "@executor-js/ui/components/input";
 import { cn } from "@executor-js/ui/lib/utils";
 import { Skeleton } from "../components/skeleton.tsx";
+import { darkThemeMedia, useTheme } from "../hooks/theme.ts";
 const noIcons = Atom.make(noCatalogIcons);
 
 const useCatalogIcons = (): CatalogIcons => {
@@ -57,6 +58,7 @@ export function ProviderIcon({
   readonly pending?: boolean;
 }) {
   const catalogIcons = useCatalogIcons();
+  const [theme] = useTheme();
   const [failed, setFailed] = useState<readonly string[]>([]);
   const normalized = name.toLowerCase().trim();
   const fetchSize = 64;
@@ -82,7 +84,7 @@ export function ProviderIcon({
         <picture className="contents">
           {own.dark !== own.light && (
             <source
-              media="(prefers-color-scheme: dark)"
+              media={darkThemeMedia(theme)}
               srcSet={own.dark.replace(/\s/gu, encodeURIComponent)}
             />
           )}

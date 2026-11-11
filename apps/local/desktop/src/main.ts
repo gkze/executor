@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from "electron";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { rotatingJsonLogger } from "@executor-js/telemetry/files";
+import { parseTheme, themeCookie } from "@executor-js/ui/contracts/theme";
 import { startProcessMetrics } from "@executor-js/telemetry/process";
 import {
   Cause,
@@ -98,6 +99,29 @@ const dashboardLoadTimeout = Duration.seconds(30);
 const dashboardRetryDelay = Duration.seconds(2);
 
 const windowBackground = () => (nativeTheme.shouldUseDarkColors ? "#0a0a0a" : "#ffffff");
+
+const followSavedTheme = (browserSession: Electron.Session) =>
+  Effect.gen(function* () {
+    const apply = Effect.tryPromise(() => browserSession.cookies.get({ name: themeCookie })).pipe(
+      Effect.flatMap((cookies) =>
+        Effect.sync(() => {
+          nativeTheme.themeSource = parseTheme(cookies[0]?.value);
+        }),
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Desktop could not read the saved theme", cause),
+      ),
+    );
+    yield* apply;
+    const run = yield* FiberSet.makeRuntime<never>();
+    const onChange = (_event: Electron.Event, cookie: Electron.Cookie) => {
+      if (cookie.name === themeCookie) run(apply);
+    };
+    browserSession.cookies.on("changed", onChange);
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => browserSession.cookies.removeListener("changed", onChange)),
+    );
+  });
 
 const insetTitlebar = process.platform === "darwin";
 const titlebarHeight = 48;
@@ -267,6 +291,7 @@ const desktop = Effect.gen(function* () {
   );
   if (app.isPackaged && (process.platform === "darwin" || process.platform === "win32"))
     app.setAsDefaultProtocolClient(appProtocol);
+  yield* followSavedTheme(browserSession);
   Menu.setApplicationMenu(applicationMenu({ file: [], updates: [], help: [] }));
   const atLogin = launchedAtLogin();
   const profile = app.getPath("userData");

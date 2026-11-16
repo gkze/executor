@@ -39,6 +39,7 @@ layer(HostedLive, { excludeTestServices: true })("OAuth compatibility", (it) => 
           registrationError: "invalid_client_metadata",
           omitSecretExpiry: false,
           issuePublicClients: false,
+          publicClientSecret: "omitted",
           malformedRegistration: false,
           scopes: ["read"],
           includeIdToken: false,
@@ -58,6 +59,7 @@ layer(HostedLive, { excludeTestServices: true })("OAuth compatibility", (it) => 
             | "invalid_request";
           readonly omitSecretExpiry: boolean;
           readonly issuePublicClients: boolean;
+          readonly publicClientSecret: "omitted" | "empty" | "null";
           readonly malformedRegistration: boolean;
           readonly scopes: readonly string[];
           readonly includeIdToken: boolean;
@@ -77,6 +79,19 @@ layer(HostedLive, { excludeTestServices: true })("OAuth compatibility", (it) => 
             omitSecretExpiry: true,
           },
           { ...valid, name: "Public client issued", issuePublicClients: true },
+          {
+            ...valid,
+            name: "Public client with empty secret",
+            registrationStatus: 200,
+            issuePublicClients: true,
+            publicClientSecret: "empty",
+          },
+          {
+            ...valid,
+            name: "Public client with null secret",
+            issuePublicClients: true,
+            publicClientSecret: "null",
+          },
           { ...valid, name: "ES256 OIDC", scopes: ["openid", "read"], includeIdToken: true },
           { ...valid, name: "OpenID without ID token", scopes: ["openid", "read"] },
           {

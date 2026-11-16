@@ -67,6 +67,7 @@ export const oauthSetupIssuer = Effect.gen(function* () {
   let omitSecretExpiry = false;
   /** Vercel registers a public client whatever method the request names, as RFC 7591 allows. */
   let issuePublicClients = false;
+  let publicClientSecret: "omitted" | "empty" | "null" = "omitted";
   let nonceRequested: boolean | undefined;
   let idTokenAlgorithms: readonly string[] | undefined;
   let openidAlgorithms: readonly string[] | undefined;
@@ -839,7 +840,12 @@ export const oauthSetupIssuer = Effect.gen(function* () {
           {
             ...(malformedRegistration ? {} : { client_id: issued.clientId }),
             ...(issuePublicClients
-              ? { token_endpoint_auth_method: "none" }
+              ? {
+                  ...(publicClientSecret === "omitted"
+                    ? {}
+                    : { client_secret: publicClientSecret === "empty" ? "" : null }),
+                  token_endpoint_auth_method: "none",
+                }
               : {
                   client_secret: issued.clientSecret,
                   ...(omitSecretExpiry ? {} : { client_secret_expires_at: expiresAt }),
@@ -900,6 +906,7 @@ export const oauthSetupIssuer = Effect.gen(function* () {
       readonly retryAfter?: string | null;
       readonly omitSecretExpiry?: boolean;
       readonly issuePublicClients?: boolean;
+      readonly publicClientSecret?: typeof publicClientSecret;
       readonly idTokenAlgorithms?: readonly string[] | null;
       readonly openidAlgorithms?: readonly string[] | null;
       readonly includeIdToken?: boolean;
@@ -993,6 +1000,7 @@ export const oauthSetupIssuer = Effect.gen(function* () {
           retryAfter = input.retryAfter === null ? undefined : input.retryAfter;
         if (input.omitSecretExpiry !== undefined) omitSecretExpiry = input.omitSecretExpiry;
         if (input.issuePublicClients !== undefined) issuePublicClients = input.issuePublicClients;
+        if (input.publicClientSecret !== undefined) publicClientSecret = input.publicClientSecret;
         if (input.registration !== undefined) registration = input.registration;
         if (input.expiresAt !== undefined) expiresAt = input.expiresAt;
         if (input.discovery !== undefined) discovery = input.discovery;

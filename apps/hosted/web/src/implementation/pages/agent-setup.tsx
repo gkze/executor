@@ -13,6 +13,7 @@ import { AsyncResult, type Atom } from "effect/reactivity";
 import type { ConnectedAgent } from "@executor-js/mcp-auth/agents";
 import type { GrantId } from "@executor-js/mcp-auth/grants";
 import type { AssistantId } from "@executor-js/ui/contracts/dashboard";
+import { appAccountIds } from "@executor-js/ui/contracts/app-accounts";
 import { executorCatalogPackage } from "@executor-js/hosted-server/catalog";
 import {
   AssistantChoices,
@@ -699,12 +700,8 @@ type Inventory = Atom.Success<ReturnType<typeof inventoryAtom>>;
 function connectedAccounts(inventory: Inventory) {
   const apps = inventory.apps.flatMap((app) => {
     if (app.copiedFrom?.name === executorCatalogPackage) return [];
-    const labels = inventory.links.flatMap((link) =>
-      link.app === app.id
-        ? inventory.accounts
-            .filter((account) => account.id === link.account)
-            .map((account) => account.label)
-        : [],
+    const labels = appAccountIds(inventory, app.id).flatMap((id) =>
+      inventory.accounts.filter((account) => account.id === id).map((account) => account.label),
     );
     return labels.length === 0 ? [] : [{ app: app.name, accounts: labels }];
   });

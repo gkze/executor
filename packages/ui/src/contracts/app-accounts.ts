@@ -16,6 +16,25 @@ export interface SharedAppLink {
 export const linkedAccountIds = (links: readonly AppAccountLink[], app: AppId) =>
   links.flatMap((link) => (link.app === app ? [link.account] : []));
 
+export interface InventoryLinks {
+  readonly links: readonly AppAccountLink[];
+  readonly appLinks: readonly SharedAppLink[];
+}
+
+export const appAccountIds = (inventory: InventoryLinks, app: AppId) => [
+  ...new Set([
+    ...linkedAccountIds(inventory.links, app),
+    ...linkedAccountIds(inventory.appLinks, app),
+  ]),
+];
+
+export const accountAppIds = (inventory: InventoryLinks, account: AccountId) =>
+  new Set(
+    [...inventory.links, ...inventory.appLinks].flatMap((link) =>
+      link.account === account ? [link.app] : [],
+    ),
+  );
+
 interface LinkedAccount {
   readonly id: AccountId;
   readonly provider: ProviderId;

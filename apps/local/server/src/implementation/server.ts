@@ -116,6 +116,8 @@ import { LocalExecutorApi, localManagementDocument } from "../contracts/manageme
 import { bundledGit, nativeRepositories, systemGit } from "@executor-js/app-source/node";
 import { feedbackDisabled } from "@executor-js/telemetry/product-analytics";
 import { LocalFeedbackApi } from "../contracts/feedback.ts";
+import { LocalStdioMcpApi } from "../contracts/stdio-mcp.ts";
+import { stdioMcpBridge, stdioMcpHandlers } from "./stdio-mcp.ts";
 import { localAnalytics, observeLocalExecutor, scheduleAnalytics } from "./product-analytics.ts";
 import {
   linkedOperation,
@@ -327,6 +329,7 @@ export const localApi = (
       yield* Effect.forkScoped(deliverEvents(executor));
       const mcp = yield* localMcp(sql, observed("mcp"), config.mcp, config, oauth);
       const api = observed("api");
+      const stdioMcp = yield* stdioMcpBridge(sql, config, crypto);
       const linked = linkedOperation(sql, api);
       const programmatic = Layer.mergeAll(
         HttpRouter.add(
@@ -407,6 +410,9 @@ export const localApi = (
               ),
             ),
           ),
+        ),
+        HttpApiBuilder.layer(LocalStdioMcpApi).pipe(
+          Layer.provide(stdioMcpHandlers(api, sql, config, crypto)),
         ),
       ).pipe(Layer.provide(access.layer));
       const signIn = yield* appAuthentication(executor, auth, config, crypto);
@@ -504,6 +510,7 @@ export const localApi = (
         HttpRouter.add("POST", "/dashboard/api/telemetry/logs", browserTelemetry(config, "logs")),
         programmatic,
         HttpRouter.add("*", "/mcp", mcp.http),
+        HttpRouter.add("*", stdioMcp.route, stdioMcp.http),
         HttpRouter.add("GET", mcpWhoamiPath, mcp.whoami),
         HttpRouter.add("*", "/api/auth/*", oauth.handler),
         HttpRouter.add(

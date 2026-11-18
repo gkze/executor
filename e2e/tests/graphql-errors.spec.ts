@@ -31,7 +31,8 @@ type Mode =
   | "html"
   | "huge"
   | "wide"
-  | "stalled";
+  | "stalled"
+  | "dropped";
 
 const fixture = Effect.gen(function* () {
   const mode = yield* Ref.make<Mode>("ok");
@@ -196,6 +197,10 @@ const fixture = Effect.gen(function* () {
             Stream.concat(Stream.make(new TextEncoder().encode('{"errors":[')), Stream.never),
             { status: 400, contentType: "application/json" },
           );
+        case "dropped":
+          return HttpServerResponse.stream(Stream.fail("dropped"), {
+            contentType: "application/json",
+          });
         default:
           return yield* HttpServerResponse.json({
             data: { projectCreate: { id: "project-1", name: "Synthetic" } },
@@ -382,6 +387,12 @@ layer(HostedLive, { excludeTestServices: true })("GraphQL errors", (it) => {
         expect(yield* promptly("huge")).toMatchObject({ code: "request", message: tooLarge });
         expect(yield* promptly("wide")).toMatchObject({ code: "request", message: tooLarge });
         expect(yield* promptly("stalled")).toMatchObject({ code: "request", message: incomplete });
+
+        expect(yield* promptly("dropped")).toMatchObject({
+          code: "request",
+          message:
+            "The GraphQL server did not answer to this tool call: the connection failed. The request may have reached it.",
+        });
 
         const files = authoredAppFiles(
           "graphql",

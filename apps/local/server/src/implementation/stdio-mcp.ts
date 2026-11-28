@@ -7,7 +7,7 @@ import {
 } from "@modelcontextprotocol/server";
 import { proxyServer } from "mcp-proxy";
 import { generateMcpSource } from "@executor-js/app-templates";
-import { StorageError, type Executor } from "@executor-js/sdk/core";
+import { AppId, sourceFilesEqual, StorageError, type Executor } from "@executor-js/sdk/core";
 import { Effect, Redacted, Schedule, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -32,6 +32,31 @@ const startTimeoutMs = 60_000;
 const secretHeader = (name: string) => `x-executor-env-${name.toLowerCase()}`;
 const bridgeRoute = "/stdio-mcp/:server" as const;
 const bridgePath = (server: StdioMcpServerId) => bridgeRoute.replace(":server", server);
+
+const stdioMcpSource = (
+  name: string,
+  config: ServerConfig,
+  server: StdioMcpServerId,
+  secrets: ReadonlyArray<string>,
+) =>
+  generateMcpSource(name, `http://127.0.0.1:${config.port}${bridgePath(server)}`, {
+    kind: "methods",
+    methods: {
+      bridge: {
+        kind: "secrets",
+        label: "Local process",
+        fields: [bridgeTokenField, ...secrets],
+        placements: [
+          { carrier: "header", name: "authorization", prefix: "Bearer ", field: bridgeTokenField },
+          ...secrets.map((name) => ({
+            carrier: "header" as const,
+            name: secretHeader(name),
+            field: name,
+          })),
+        ],
+      },
+    },
+  }).pipe(Effect.orDie);
 
 const inheritedKeys = [
   "HTTP_PROXY",
@@ -443,33 +468,12 @@ export const stdioMcpHandlers = (
       const id = StdioMcpServerId.make(`stdio_${randomHex(crypto, 16)}`);
       const token = randomHex(crypto, 32);
       const secrets = Object.entries(input.secrets ?? {});
-      const generated = yield* generateMcpSource(
+      const generated = yield* stdioMcpSource(
         input.name,
-        `http://127.0.0.1:${config.port}${bridgePath(id)}`,
-        {
-          kind: "methods",
-          methods: {
-            bridge: {
-              kind: "secrets",
-              label: "Local process",
-              fields: [bridgeTokenField, ...secrets.map(([name]) => name)],
-              placements: [
-                {
-                  carrier: "header",
-                  name: "authorization",
-                  prefix: "Bearer ",
-                  field: bridgeTokenField,
-                },
-                ...secrets.map(([name]) => ({
-                  carrier: "header" as const,
-                  name: secretHeader(name),
-                  field: name,
-                })),
-              ],
-            },
-          },
-        },
-      ).pipe(Effect.orDie);
+        config,
+        id,
+        secrets.map(([name]) => name),
+      );
       const { app } = yield* executor.apps.deploy({
         owner: localOwner,
         name: input.name,
@@ -520,3 +524,40 @@ export const stdioMcpHandlers = (
     Effect.succeed(handlers.handle("create", ({ payload }) => create(payload))),
   );
 };
+
+const StoredApp = Schema.Struct({
+  id: StdioMcpServerId,
+  app: AppId,
+  secrets: Schema.Array(Schema.String),
+});
+
+export const refreshStdioMcpApps = (
+  executor: Executor,
+  sql: SqlClient.SqlClient,
+  config: ServerConfig,
+) =>
+  Effect.gen(function* () {
+    const rows = yield* sql`select id, app, secrets from local_stdio_mcp_servers`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(StoredApp))),
+      storage,
+    );
+    yield* Effect.forEach(
+      rows,
+      (row) =>
+        cleanup(
+          "refresh",
+          Effect.gen(function* () {
+            const deployed = yield* executor.apps.get({ owner: localOwner, app: row.app });
+            const name = deployed.requirements.accounts.service?.definition.name;
+            if (name === undefined) return;
+            const { files } = yield* stdioMcpSource(name, config, row.id, row.secrets);
+            const current = yield* executor.apps.source({ owner: localOwner, app: row.app });
+            if (sourceFilesEqual(current.files, files)) return;
+            yield* executor.apps.deploy({ owner: localOwner, app: row.app, files });
+          }),
+        ),
+      { discard: true },
+    );
+  }).pipe(
+    Effect.catchCause((cause) => Effect.logError("Stdio MCP apps were not refreshed", cause)),
+  );

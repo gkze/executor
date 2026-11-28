@@ -117,7 +117,7 @@ import { bundledGit, nativeRepositories, systemGit } from "@executor-js/app-sour
 import { feedbackDisabled } from "@executor-js/telemetry/product-analytics";
 import { LocalFeedbackApi } from "../contracts/feedback.ts";
 import { LocalStdioMcpApi } from "../contracts/stdio-mcp.ts";
-import { stdioMcpBridge, stdioMcpHandlers } from "./stdio-mcp.ts";
+import { refreshStdioMcpApps, stdioMcpBridge, stdioMcpHandlers } from "./stdio-mcp.ts";
 import { localAnalytics, observeLocalExecutor, scheduleAnalytics } from "./product-analytics.ts";
 import {
   linkedOperation,
@@ -292,6 +292,7 @@ export const localApi = (
         ? scheduler
         : scheduler.pipe(Effect.provideService(ScheduleObservation, scheduleAnalytics(analytics)));
       const managed = yield* installExecutorApp(executor, sql, config);
+      yield* refreshStdioMcpApps(executor, sql, config);
       const access = HttpRouter.middleware((httpEffect) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;

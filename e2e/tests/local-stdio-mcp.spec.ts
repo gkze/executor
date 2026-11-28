@@ -5,6 +5,7 @@ import { Api, body, type Session } from "../support/api.ts";
 import { TestLive, withCase } from "../support/case.ts";
 import { McpClient } from "../support/mcp-client.ts";
 import { Target } from "../support/platform.ts";
+import { serverControl } from "../support/server-control.ts";
 import { stdioMcpUpstreamSource } from "../support/stdio-mcp-upstream.ts";
 import { scenarios } from "../test-plan.ts";
 
@@ -171,6 +172,26 @@ layer(TestLive, { excludeTestServices: true })("Local stdio MCP", (it) => {
           response: { action: "accept", content: { colour: "teal" } },
         }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Resumed)));
         expect(JSON.stringify(answered.execution)).toContain('"colour":"teal"');
+
+        const stale = source.files.map((file) =>
+          file.path === "provider.ts"
+            ? { ...file, content: file.content.replaceAll(new URL(bridge).host, "127.0.0.1:9") }
+            : file,
+        );
+        const redeployed = yield* api.request(agent, "POST", "/v1/apps/deploy", {
+          owner: "local",
+          app: app.id,
+          files: stale,
+        });
+        expect(redeployed.status, JSON.stringify(redeployed.body)).toBe(200);
+        expect(Schema.is(Completed)((yield* request("report")).body)).toBe(false);
+        yield* serverControl("restart");
+        const restored = yield* body(
+          Source,
+          yield* api.request(agent, "GET", `/v1/apps/${app.id}/source`),
+        );
+        expect(restored.files).toEqual(source.files);
+        expect((yield* call("report")).secret).toBe("secret value");
       }).pipe(Effect.provide(McpClient.layer)),
     ),
   );

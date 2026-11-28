@@ -455,8 +455,10 @@ and the next session starts a new one; a call the child was serving fails at
 once. A child's elicitation is sent on the response of the one tool call in
 progress on it, and declined otherwise. A child's environment is the MCP SDK's short default list,
 the proxy and CA variables, then the server's plain and secret variables; its
-stderr is discarded. The bridge URL names the port, so moving the server to
-another port means adding the server again. There is no dashboard or CLI
+stderr is discarded. On every start the server regenerates each stdio
+app's source for its current port and redeploys the app when the source
+differs, so the server can move to another port, and edits to a stdio app's code
+are replaced. There is no dashboard or CLI
 command for this yet.
 
 ## Implemented

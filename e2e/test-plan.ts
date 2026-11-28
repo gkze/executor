@@ -6218,7 +6218,7 @@ export const scenarios = plan({
   localStdioMcp: {
     file: "local-stdio-mcp.spec.ts",
     title:
-      "Local stdio MCP servers serve every call from one child with only the variables they declare",
+      "Local stdio MCP servers serve every call from one child with only the variables they declare, and a restart points their apps back at this server",
     targets: {
       local: scheduled,
       "self-host": na("Only the local server starts stdio MCP servers; hosted apps cannot."),

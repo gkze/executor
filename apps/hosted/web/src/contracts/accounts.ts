@@ -1,6 +1,6 @@
 import { acknowledgeLinkChecks, refreshAppLinks } from "./app-accounts.ts";
 import { discoveryTarget, refreshAppDiscovery } from "./app-discovery.ts";
-import { linkedAccountIds } from "@executor-js/ui/contracts/app-accounts";
+import { appAccountIds } from "@executor-js/ui/contracts/app-accounts";
 import { acknowledgeResourceAccount, resourceDirectoryAtom } from "./resource-access.ts";
 import { AccountKey, accountAtom } from "./account-detail.ts";
 import type { Account, AccountFieldsInput, AccountId, AppId, ProviderId } from "@executor-js/sdk";
@@ -127,7 +127,7 @@ function refreshCredentialDependents(
   const inventory = AsyncResult.value(get(inventoryAtom(organization)));
   if (Option.isSome(inventory))
     for (const app of inventory.value.apps)
-      if (linkedAccountIds(inventory.value.links, app.id).includes(account)) {
+      if (appAccountIds(inventory.value, app.id).includes(account)) {
         refreshAppLinks(get, {
           organization,
           app: app.id,

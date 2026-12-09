@@ -42,7 +42,7 @@ import { inventoryAtom } from "./organization.ts";
 import { accountAtom } from "./account-detail.ts";
 import { acknowledgeAccount } from "./accounts.ts";
 import { toolsAtom } from "./tools.ts";
-import { linkedAccountIds } from "@executor-js/ui/contracts/app-accounts";
+import { appAccountIds } from "@executor-js/ui/contracts/app-accounts";
 
 class AppKey extends Data.Class<{
   readonly organization: OrganizationReference;
@@ -155,14 +155,8 @@ const removeApp = Atom.family((key: AppKey) =>
             links: data.links.filter((link) => link.app !== key.app),
             appLinks: data.appLinks.filter((link) => link.app !== key.app),
           }));
-          const shared = Option.isSome(current)
-            ? current.value.appLinks.flatMap((link) => (link.app === key.app ? [link.account] : []))
-            : [];
           if (Option.isSome(current))
-            for (const account of new Set([
-              ...linkedAccountIds(current.value.links, key.app),
-              ...shared,
-            ]))
+            for (const account of appAccountIds(current.value, key.app))
               acknowledge(
                 get,
                 accountAtom({ organization: key.organization, account }),
@@ -420,9 +414,7 @@ export function acknowledgeApp(
   refreshResourceDirectory(get, organization);
   const inventory = AsyncResult.value(get(inventoryAtom(organization)));
   get.refresh(toolsAtom({ organization, app: saved.id }));
-  const accounts = new Set(
-    Option.isSome(inventory) ? linkedAccountIds(inventory.value.links, saved.id) : [],
-  );
+  const accounts = Option.isSome(inventory) ? appAccountIds(inventory.value, saved.id) : [];
   acknowledge(get, appAtom({ organization, app: saved.id }), () => saved);
   acknowledge(get, inventoryAtom(organization), (data) => ({
     ...data,

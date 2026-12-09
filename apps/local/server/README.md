@@ -461,8 +461,8 @@ already completed are not rolled back when an execution fails or is cancelled.
 
 ## Stdio MCP servers
 
-Apps cannot start processes, so this server runs a stdio-only MCP server for
-one. `POST /v1/stdio-mcp-servers` with the local API key takes a `name`, a
+For classic apps, the local server can run a stdio-only MCP server.
+`POST /v1/stdio-mcp-servers` with the local API key takes a `name`, a
 `command` and its `args` (run without a shell), an absolute `cwd`, plain `env`
 variables and `secrets`. It deploys an ordinary MCP app whose source names only
 the bridge URL, `http://127.0.0.1:<port>/stdio-mcp/<id>`, records the server in
@@ -481,11 +481,12 @@ operation share it; at most four children run per server. Only an `initialize`
 starts a child. A child stops after five minutes without sessions or by exiting,
 and the next session starts a new one; a call the child was serving fails at
 once. A child's elicitation is sent on the response of the one tool call in
-progress on it, and declined otherwise. A child's environment is the MCP SDK's short default list,
-the proxy and CA variables, then the server's plain and secret variables; its
-stderr is discarded. The bridge URL names the port, so moving the server to
-another port means adding the server again. There is no dashboard or CLI
-command for this yet.
+progress on it, and declined otherwise. A child's environment includes the MCP SDK defaults,
+proxy and CA variables, then the server's plain and secret variables. The
+bridge discards stderr. On every start the server regenerates each stdio
+app's source for its current port and redeploys the app when the source
+differs, so the server can move to another port, and edits to a stdio app's code
+are replaced. Registration is available through the local API only.
 
 ## Implemented
 

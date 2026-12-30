@@ -378,6 +378,9 @@ export const localApi = (
           if (
             (request.method === "DELETE" && target === `/v1/apps/${managed.app}`) ||
             (request.method === "PATCH" && target === `/v1/apps/${managed.app}/name`) ||
+            (request.method === "POST" &&
+              (target === `/v1/apps/${managed.app}/commits` ||
+                target === `/v1/apps/${managed.app}/activate`)) ||
             ((request.method === "DELETE" || request.method === "PATCH") &&
               target === `/v1/accounts/${managed.account}`)
           )
@@ -455,9 +458,11 @@ export const localApi = (
                 create: (input) => api.apps.create({ ...input, owner: localOwner }),
                 copy: (input) => api.apps.copy({ ...input, owner: localOwner }),
                 deploy: (input) =>
-                  api.apps.deploy(
-                    input.app === undefined ? { ...input, owner: localOwner } : input,
-                  ),
+                  input.app === managed.app
+                    ? Effect.fail(new AppNotFound({ app: input.app }))
+                    : api.apps.deploy(
+                        input.app === undefined ? { ...input, owner: localOwner } : input,
+                      ),
               },
               oauthClients: {
                 ...api.oauthClients,

@@ -51,6 +51,26 @@ const appAccountLinks = Effect.gen(function* () {
     on conflict do nothing`;
 });
 
+const stdioMcpServers = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const [journal] = yield* sql<{
+    readonly exists: boolean;
+  }>`select to_regclass('private_local_migrations') is not null as exists`;
+  if (journal?.exists === true)
+    yield* sql`delete from private_local_migrations
+      where migration_id = 3 and name = 'stdio_mcp_servers'`;
+  yield* sql`create table if not exists local_stdio_mcp_servers (
+    id text primary key,
+    app text not null unique references executor_apps(id) on delete cascade,
+    command text not null,
+    args jsonb not null,
+    cwd text,
+    env jsonb not null,
+    secrets jsonb not null,
+    token_digest text not null,
+    created_at timestamp with time zone not null default now()
+  )`;
+});
 const migrateLocalProduct = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`create table if not exists private_local_migrations (
@@ -64,6 +84,21 @@ const migrateLocalProduct = Effect.gen(function* () {
       "1_data_steps": createDataStepJournal("private_local"),
       "2_app_account_links": appAccountLinks,
       "3_tool_calls": migrateToolCallLog,
+    }),
+  });
+});
+
+const migrateForkProduct = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`create table if not exists private_local_fork_migrations (
+    migration_id integer primary key,
+    created_at timestamp with time zone not null default now(),
+    name text not null
+  )`;
+  yield* Migrator.make({})({
+    table: "private_local_fork_migrations",
+    loader: Migrator.fromRecord({
+      "1_stdio_mcp_servers": stdioMcpServers,
     }),
   });
 });
@@ -82,6 +117,7 @@ export const openStorage = (directory: string) =>
       Effect.provideService(SqlClient.SqlClient, sql),
     );
     yield* storage.migrate;
+    yield* migrateForkProduct.pipe(Effect.provideService(SqlClient.SqlClient, sql));
     yield* migrateLocalProduct.pipe(Effect.provideService(SqlClient.SqlClient, sql));
     return { storage, sql };
   }).pipe(startupPhase("storage"));

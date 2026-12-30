@@ -26,6 +26,7 @@ import type { ChildProcessSpawner } from "effect/process";
 import { OAuthCallbackPath } from "@executor-js/local-server/contracts";
 import { desktopReturnHeader } from "../../server/src/contracts/desktop-return.ts";
 import { ServiceFailed } from "../../server/src/contracts/service.ts";
+import { insetTitlebar, titlebarOptions, titlebarProperties } from "./implementation/titlebar.ts";
 import type { Titlebar } from "./contracts/titlebar.ts";
 import { DesktopFailed, externalUrl, type DesktopRecovery } from "./contracts/desktop.ts";
 import { release } from "../../../../scripts/releases/config.ts";
@@ -116,18 +117,6 @@ const followSavedTheme = (browserSession: Electron.Session) =>
     );
   });
 
-const insetTitlebar = process.platform === "darwin";
-const titlebarHeight = 48;
-// external: macOS does not report the window controls' size; this width was measured in the window.
-const windowControls = { left: 18, width: 60, height: 14 };
-const windowControlsTop = (titlebarHeight - windowControls.height) / 2;
-
-const titlebarProperties = {
-  "--desktop-titlebar-height": `${titlebarHeight}px`,
-  "--desktop-controls-end": `${windowControls.left + windowControls.width}px`,
-  "--desktop-controls-bottom": `${windowControlsTop + windowControls.height}px`,
-};
-
 const newWindow = (browserSession: Electron.Session) =>
   new BrowserWindow({
     width: 1180,
@@ -137,12 +126,7 @@ const newWindow = (browserSession: Electron.Session) =>
     title: "Executor",
     show: false,
     backgroundColor: windowBackground(),
-    ...(insetTitlebar
-      ? {
-          titleBarStyle: "hidden" as const,
-          trafficLightPosition: { x: windowControls.left, y: windowControlsTop },
-        }
-      : {}),
+    ...titlebarOptions,
     webPreferences: {
       backgroundThrottling: false,
       session: browserSession,

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Effect } from "effect";
+import { insetTitlebar, titlebarHeight } from "./titlebar.ts";
 import {
   Add01Icon,
   Alert02Icon,
@@ -78,6 +79,12 @@ ${options.body}${options.script === undefined ? "" : `\n<script>${options.script
 </html>`)}`;
 
 const welcomeStyle = `
+  ${
+    insetTitlebar
+      ? `body::before { content: ""; position: fixed; inset: 0 0 auto; height: ${titlebarHeight}px; -webkit-app-region: drag; }
+  details, button, input { -webkit-app-region: no-drag; }`
+      : ""
+  }
   main { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px 24px 32px; }
   .logo { width: 44px; height: 44px; border-radius: 11px; }
   h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; margin: 12px 0 4px; }

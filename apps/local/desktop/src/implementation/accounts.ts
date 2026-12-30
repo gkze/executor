@@ -23,6 +23,7 @@ import {
 import type { DesktopAccount } from "../../../../../packages/apps/src/contracts/desktop.ts";
 import executorMark from "../../../web/public/favicon.png";
 import { writeAtomically } from "../../../server/src/implementation/atomic-file.ts";
+import { titlebarOptions } from "./titlebar.ts";
 import { desktopChannels } from "../contracts/bridge-channels.ts";
 import { AccountKey, DesktopUnavailable, type MenuAnchor } from "../contracts/installed-apps.ts";
 import {
@@ -403,6 +404,7 @@ export const makeAccounts = (options: {
         return reveal(existing);
       }
       const window = new BrowserWindow({
+        ...titlebarOptions,
         width: 440,
         height: 400,
         useContentSize: true,
